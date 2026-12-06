@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Draft release
         id: draft_release
-        uses: actions/create-release@v1
+        uses: actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e  # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -39,7 +39,7 @@ jobs:
             file_name: studiorack-win.exe
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
       - name: Setup
         shell: bash
@@ -52,7 +52,7 @@ jobs:
           npm run dist
 
       - name: Upload
-        uses: actions/upload-release-asset@v1
+        uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5  # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -66,7 +66,7 @@ jobs:
     needs: [create_release, build_release]
     runs-on: ubuntu-latest
     steps:
-      - uses: eregon/publish-release@v1
+      - uses: eregon/publish-release@01df127f5e9a3c26935118e22e738d95b59d10ce  # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

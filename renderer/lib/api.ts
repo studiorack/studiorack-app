@@ -12,6 +12,8 @@ export function getDocSlugs() {
 
 export function getDocBySlug(slug: string, fields: string[]) {
   const realSlug = slug.replace(/\.md$/, '');
+  // Slugs come from route parameters - only allow plain doc names so they can't climb out of the docs directory.
+  if (!/^[a-z0-9_-]+$/i.test(realSlug)) throw new Error(`Invalid doc slug: ${slug}`);
   const fullPath = join(docsDirectory, `${realSlug}.md`);
   const fileContents = fs.readFileSync(fullPath, 'utf8');
   const { data, content } = matter(fileContents);

@@ -31,7 +31,15 @@ const types = [RegistryType.Plugins, RegistryType.Presets, RegistryType.Projects
 for (const type of types) {
   const manager: ManagerLocal = new ManagerLocal(type as RegistryType, isTests() ? CONFIG_LOCAL_TEST : undefined);
   manager.logEnable();
-  await manager.sync();
-  manager.scan();
   managers[type] = manager;
 }
+
+// Sync (network) all registries in parallel, in the background. Not awaited at module level:
+// a top-level await blocked startup (up to ~3 x 15s offline) before any window could appear.
+// IPC handlers await this promise before touching a manager.
+export const managersReady: Promise<void> = Promise.all(
+  types.map(async type => {
+    await managers[type].sync();
+    managers[type].scan();
+  }),
+).then(() => undefined);

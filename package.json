@@ -14,7 +14,7 @@
     "build-electron": "tsc -p tsconfig.json",
     "build": "npm run build-renderer && npm run build-electron && npm run copy",
     "check": "npm run format && npm run lint && npm run build",
-    "copy": "cp -rf ./electron-src/*.mjs ./build",
+    "copy": "cp -rf ./electron-src/*.cjs ./build",
     "format": "prettier . --write",
     "lint": "eslint .",
     "pack-app": "npm run build && electron-builder --dir",
