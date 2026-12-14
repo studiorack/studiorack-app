@@ -19,8 +19,10 @@ export async function installDependencies(filePath: string, type = RegistryType.
   return ipcRenderer.invoke('installDependencies', filePath, type);
 }
 
-export async function open(filePath: string): Promise<Buffer> {
-  return ipcRenderer.invoke('open', filePath);
+// Open an installed package by id - the main process resolves the executable inside the
+// package's own install directory. The renderer can no longer ask to launch an arbitrary path.
+export async function openPackage(type: RegistryType, pkg: Package): Promise<boolean> {
+  return ipcRenderer.invoke('openPackage', type, pkg);
 }
 
 export async function select(filePath: string): Promise<Electron.OpenDialogReturnValue> {

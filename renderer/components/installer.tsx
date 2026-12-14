@@ -10,45 +10,38 @@ type InstallerProps = {
 
 const Installer = ({ pkg, pkgVersion, type }: InstallerProps) => {
   const [isDisabled, setDisabled] = useState(false);
-  const [, setPkVersion] = useState(pkgVersion);
+  const [installed, setInstalled] = useState(pkgVersion.installed === true);
+  const [error, setError] = useState<string | null>(null);
 
-  const install = () => {
-    console.log('install', pkgVersion);
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      setDisabled(true);
-      window.electronAPI.install(type, pkg).then((pkgResponse: PackageVersion) => {
-        console.log('install response', pkgResponse);
-        pkgVersion.installed = true;
-        setPkVersion(pkgVersion);
-        setDisabled(false);
-      });
-    }
-  };
-
-  const uninstall = () => {
-    console.log('uninstall', pkgVersion);
-    if (typeof window !== 'undefined' && window.electronAPI) {
-      setDisabled(true);
-      window.electronAPI.uninstall(type, pkg).then((pkgResponse: PackageVersion) => {
-        console.log('uninstall response', pkgResponse);
-        pkgVersion.installed = false;
-        setPkVersion(pkgVersion);
-        setDisabled(false);
-      });
+  const run = async (operation: 'install' | 'uninstall') => {
+    if (typeof window === 'undefined' || !window.electronAPI) return;
+    setDisabled(true);
+    setError(null);
+    try {
+      const pkgResponse: PackageVersion = await window.electronAPI[operation](type, pkg);
+      // Trust the response rather than assuming success: the main process returns the
+      // package's real installed state.
+      setInstalled(pkgResponse?.installed === true);
+    } catch (err) {
+      // e.g. admin prompt cancelled, hash mismatch, offline, permission denied.
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDisabled(false);
     }
   };
 
   return (
     <span className={styles.installer}>
-      {pkgVersion.installed !== true ? (
-        <button className={`button ${styles.installButton}`} onClick={install} disabled={isDisabled}>
+      {!installed ? (
+        <button className={`button ${styles.installButton}`} onClick={() => run('install')} disabled={isDisabled}>
           Install<span className={styles.progress}>ing...</span>
         </button>
       ) : (
-        <button className={`button ${styles.installButton}`} onClick={uninstall} disabled={isDisabled}>
+        <button className={`button ${styles.installButton}`} onClick={() => run('uninstall')} disabled={isDisabled}>
           Uninstall
         </button>
       )}
+      {error && <p role="alert">{error}</p>}
     </span>
   );
 };

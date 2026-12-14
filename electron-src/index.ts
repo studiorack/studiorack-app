@@ -3,13 +3,27 @@ import path, { join } from 'path';
 import { parse } from 'url';
 
 // Packages
-import { BrowserWindow, app, dialog, session, ipcMain, IpcMainEvent, protocol } from 'electron';
+import {
+  BrowserWindow,
+  app,
+  dialog,
+  net,
+  session,
+  shell,
+  ipcMain,
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  protocol,
+} from 'electron';
 import fixPath from 'fix-path';
 import isDev from 'electron-is-dev';
 import { createServer as createServerHttp, IncomingMessage, ServerResponse } from 'http';
+import { AddressInfo } from 'net';
+import { pathToFileURL } from 'url';
 import createServer from 'next/dist/server/next.js';
-import { ConfigInterface, fileOpen, Package, RegistryType } from '@open-audio-stack/core';
-import { config, managers } from './managers.js';
+import { ConfigInterface, dirContains, Package, RegistryType } from '@open-audio-stack/core';
+import { config, managers, managersReady } from './managers.js';
+import { enqueue } from './queue.js';
 
 // Ensure Electron apps subprocess on macOS and Linux inherit system $PATH
 fixPath();
@@ -34,8 +48,41 @@ export const CONFIG_LOCAL_TEST: ConfigInterface = {
   projectsDir: path.join('test', 'installed', 'projects'),
 };
 
+// Origin of the local Next.js server (loopback, ephemeral port) - set once it is listening.
+// Every privileged IPC handler refuses messages from any other origin.
+let appOrigin = '';
+
+const TYPES = new Set<string>([RegistryType.Plugins, RegistryType.Presets, RegistryType.Projects]);
+// The renderer may only read/write the user-facing directory settings, never e.g. `registries`.
+const SETTABLE_KEYS = new Set<string>(['pluginsDir', 'presetsDir', 'projectsDir']);
+const MEDIA_EXT = /\.(png|jpe?g|gif|webp|flac|wav|mp3|ogg)$/i;
+
+function assertTrustedSender(event: IpcMainInvokeEvent | IpcMainEvent) {
+  const frame = event.senderFrame;
+  let origin = '';
+  try {
+    origin = frame ? new URL(frame.url).origin : '';
+  } catch {
+    /* invalid url */
+  }
+  if (!appOrigin || origin !== appOrigin || frame !== event.sender.mainFrame) {
+    throw new Error('Untrusted IPC sender');
+  }
+}
+
+function assertType(type: unknown): asserts type is RegistryType {
+  if (typeof type !== 'string' || !TYPES.has(type)) throw new Error(`Invalid type: ${String(type)}`);
+}
+
+function assertPkg(pkg: unknown): asserts pkg is Pick<Package, 'slug' | 'version'> {
+  const p = pkg as { slug?: unknown; version?: unknown } | undefined;
+  if (!p || typeof p.slug !== 'string' || (p.version !== undefined && typeof p.version !== 'string')) {
+    throw new Error('Invalid package');
+  }
+}
+
 // Prepare the renderer once the app is ready
-app.on('ready', async () => {
+app.whenReady().then(async () => {
   // Use server-side rendering for both dev and production builds
   // @ts-expect-error incorrect types returned
   const nextApp = createServer({
@@ -47,18 +94,37 @@ app.on('ready', async () => {
   // Build the renderer code and watch the files
   await nextApp.prepare();
 
-  // Create a new native HTTP server (which supports hot code reloading)
-  createServerHttp((req: IncomingMessage, res: ServerResponse) => {
+  // Bind to loopback only, on an ephemeral port, and wait for it: a fixed port on all
+  // interfaces exposed the renderer to the LAN, and if the port was already taken the window
+  // would load whatever else was listening there (with the privileged preload attached).
+  const server = createServerHttp((req: IncomingMessage, res: ServerResponse) => {
     const parsedUrl = parse(req.url ? req.url : '', true);
     requestHandler(req, res, parsedUrl);
-  }).listen(3000, () => {
-    console.log('> Ready on http://localhost:3000');
   });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address() as AddressInfo;
+  appOrigin = `http://127.0.0.1:${port}`;
+  console.log(`> Ready on ${appOrigin}`);
 
-  // Register custom media protocol for local images
-  protocol.registerFileProtocol('media', (request, callback) => {
-    const pathname = request.url.replace('media:///', '');
-    callback(pathname);
+  // Custom media protocol for local images/audio - limited to the configured content
+  // directories and to media file types (it used to map any media:/// url to any file on disk).
+  protocol.handle('media', request => {
+    try {
+      const requested = path.resolve(decodeURIComponent(new URL(request.url).pathname));
+      const roots = ['pluginsDir', 'presetsDir', 'projectsDir']
+        .map(key => config.get(key as keyof ConfigInterface))
+        .filter((dir): dir is string => typeof dir === 'string' && dir.length > 0)
+        .map(dir => path.resolve(dir));
+      if (!roots.some(root => dirContains(root, requested)) || !MEDIA_EXT.test(requested)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      return net.fetch(pathToFileURL(requested).toString());
+    } catch {
+      return new Response('Bad request', { status: 400 });
+    }
   });
 
   // Dock is only available on MacOS
@@ -67,6 +133,9 @@ app.on('ready', async () => {
   }
 
   // enable more secure http header
+  // Scripts only come from the app itself (third-party scripts are self-hosted in
+  // renderer/public/vendor). 'unsafe-eval' is only needed by the Next.js dev server.
+  const scriptSrc = `'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`;
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
@@ -74,12 +143,12 @@ app.on('ready', async () => {
         'Content-Security-Policy': [
           `
           default-src 'self' *.youtube.com;
-          connect-src 'self' github.com *.github.com *.github.io *.githubusercontent.com *.google-analytics.com *.doubleclick.net *.google.com *.googleapis.com data:;
+          connect-src 'self' github.com *.github.com *.github.io *.githubusercontent.com data:;
           font-src 'self' fonts.gstatic.com;
           img-src 'self' github.com *.github.com *.github.io *.githubusercontent.com *.s3.amazonaws.com *.youtube.com *.ytimg.com data: media:;
           media-src 'self' github.com *.github.com *.github.io *.githubusercontent.com *.s3.amazonaws.com *.youtube.com media:;
           object-src 'none';
-          script-src 'self' 'unsafe-inline' 'unsafe-eval' github.com *.github.com *.github.io *.githubusercontent.com *.doubleclick.net *.google.com *.gstatic.com *.googletagmanager.com *.google-analytics.com;
+          script-src ${scriptSrc};
           style-src 'self' 'unsafe-inline' github.com *.github.com *.github.io *.githubusercontent.com fonts.googleapis.com
           `,
         ],
@@ -91,12 +160,29 @@ app.on('ready', async () => {
     width: isDev ? 1280 + 445 : 1280,
     height: 800,
     webPreferences: {
-      sandbox: false,
-      preload: join(app.getAppPath(), 'build', 'preload.mjs'),
+      sandbox: true, // the preload only needs contextBridge + ipcRenderer
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: join(app.getAppPath(), 'build', 'preload.cjs'),
     },
   });
 
-  mainWindow.loadURL(`http://localhost:3000/${DEFAULT_PAGE}`);
+  // Never open new app windows; send web links to the user's browser instead.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    let origin = '';
+    try {
+      origin = new URL(url).origin;
+    } catch {
+      /* invalid url */
+    }
+    if (origin !== appOrigin) event.preventDefault();
+  });
+
+  await mainWindow.loadURL(`${appOrigin}/${DEFAULT_PAGE}`);
 
   // If developing locally, open developer tools
   if (isDev) {
@@ -109,40 +195,66 @@ app.on('window-all-closed', app.quit);
 
 // Listen the channel `message` and resend the received message to the renderer process
 ipcMain.on('message', (event: IpcMainEvent, message: string | object) => {
+  assertTrustedSender(event);
   event.sender.send('message', message);
 });
 
 // Install package locally
-ipcMain.handle('install', async (_event, type: RegistryType, pkg: Package) => {
+ipcMain.handle('install', async (event, type: RegistryType, pkg: Package) => {
+  assertTrustedSender(event);
+  assertType(type);
+  assertPkg(pkg);
   console.log('install', type, pkg.slug, pkg.version);
-  managers[type].scan();
-  return await managers[type].install(pkg.slug, pkg.version);
+  await managersReady;
+  return enqueue(type, async () => {
+    managers[type].scan();
+    return await managers[type].install(pkg.slug, pkg.version);
+  });
 });
 
 // Uninstall package locally
-ipcMain.handle('uninstall', async (_event, type: RegistryType, pkg: Package) => {
+ipcMain.handle('uninstall', async (event, type: RegistryType, pkg: Package) => {
+  assertTrustedSender(event);
+  assertType(type);
+  assertPkg(pkg);
   console.log('uninstall', type, pkg.slug, pkg.version);
-  managers[type].scan();
-  return await managers[type].uninstall(pkg.slug, pkg.version);
+  await managersReady;
+  return enqueue(type, async () => {
+    managers[type].scan();
+    return await managers[type].uninstall(pkg.slug, pkg.version);
+  });
 });
 
 // Install package locally
-ipcMain.handle('installDependencies', async (_event, filePath: string, type = RegistryType.Plugins) => {
+ipcMain.handle('installDependencies', async (event, filePath: string, type = RegistryType.Plugins) => {
+  assertTrustedSender(event);
+  assertType(type);
+  if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) throw new Error('Invalid file path');
   console.log('installDependencies', filePath, type);
-  managers[type].scan();
-  return await managers[type].installDependencies(filePath, type);
+  await managersReady;
+  return enqueue(type, async () => {
+    managers[type].scan();
+    return await managers[type].installDependencies(filePath, type);
+  });
 });
 
-// Open project
-ipcMain.handle('open', (_event, filePath: string) => {
-  console.log('open', filePath);
-  return fileOpen(filePath);
+// Open an installed package by id. The path is resolved inside the package's own install
+// directory by core, so the renderer cannot launch arbitrary binaries.
+ipcMain.handle('openPackage', async (event, type: RegistryType, pkg: Package) => {
+  assertTrustedSender(event);
+  assertType(type);
+  assertPkg(pkg);
+  console.log('openPackage', type, pkg.slug, pkg.version);
+  await managersReady;
+  managers[type].scan();
+  return managers[type].open(pkg.slug, pkg.version);
 });
 
 // Select folder
-ipcMain.handle('select', (_event, filePath: string) => {
+ipcMain.handle('select', (event, filePath: string) => {
+  assertTrustedSender(event);
   console.log('select');
-  if (!path) return;
+  if (typeof filePath !== 'string') return;
   return dialog.showOpenDialog({
     defaultPath: filePath,
     properties: ['openDirectory'],
@@ -150,9 +262,10 @@ ipcMain.handle('select', (_event, filePath: string) => {
 });
 
 // Get user-specific setting
-ipcMain.handle('get', (_event, key: keyof ConfigInterface) => {
+ipcMain.handle('get', (event, key: keyof ConfigInterface) => {
+  assertTrustedSender(event);
+  if (typeof key !== 'string' || !SETTABLE_KEYS.has(key)) return;
   console.log('get', key, config.get(key));
-  if (!key) return;
   return {
     key,
     value: config.get(key),
@@ -160,8 +273,11 @@ ipcMain.handle('get', (_event, key: keyof ConfigInterface) => {
 });
 
 // Set user-specific setting
-ipcMain.handle('set', (_event, key: keyof ConfigInterface, val: string | object) => {
+ipcMain.handle('set', (event, key: keyof ConfigInterface, val: string) => {
+  assertTrustedSender(event);
+  if (typeof key !== 'string' || !SETTABLE_KEYS.has(key) || typeof val !== 'string' || !path.isAbsolute(val)) {
+    throw new Error(`Setting ${String(key)} is not writable from the renderer`);
+  }
   console.log('set', key, val);
-  if (!key || !val) return;
   return config.set(key, val);
 });
