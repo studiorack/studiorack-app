@@ -208,7 +208,15 @@ ipcMain.handle('install', async (event, type: RegistryType, pkg: Package) => {
   await managersReady;
   return enqueue(type, async () => {
     managers[type].scan();
-    return await managers[type].install(pkg.slug, pkg.version);
+    // Downloads report every chunk, so only pass on changes which the window would show.
+    let last = '';
+    return await managers[type].install(pkg.slug, pkg.version, progress => {
+      const percent = progress.total ? Math.floor(((progress.received || 0) / progress.total) * 100) : 0;
+      const key = `${progress.stage} ${percent}`;
+      if (key === last || event.sender.isDestroyed()) return;
+      last = key;
+      event.sender.send('install-progress', progress);
+    });
   });
 });
 

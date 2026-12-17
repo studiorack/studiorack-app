@@ -1,4 +1,4 @@
-import { ConfigInterface, Package, PackageVersion, RegistryType } from '@open-audio-stack/core';
+import { ConfigInterface, InstallProgress, Package, PackageVersion, RegistryType } from '@open-audio-stack/core';
 import { ipcRenderer } from 'electron';
 
 export function message(val: string | object) {
@@ -8,6 +8,12 @@ export function message(val: string | object) {
 export async function install(type: RegistryType, pkg: Package): Promise<PackageVersion> {
   console.log('install api', type, pkg);
   return ipcRenderer.invoke('install', type, pkg);
+}
+
+export function onInstallProgress(callback: (progress: InstallProgress) => void): () => void {
+  const listener = (_event: unknown, progress: InstallProgress) => callback(progress);
+  ipcRenderer.on('install-progress', listener);
+  return () => ipcRenderer.removeListener('install-progress', listener);
 }
 
 export async function uninstall(type: RegistryType, pkg: Package): Promise<PackageVersion> {

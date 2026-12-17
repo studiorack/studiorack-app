@@ -31,14 +31,6 @@
   margin-right: 0.5rem;
 }
 
-.installButton .progress {
-  display: none;
-}
-
-.installButton:disabled .progress {
-  display: inline;
-}
-
 .downloadFile {
   text-align: right;
   margin-bottom: 0.5rem;
