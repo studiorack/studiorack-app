@@ -7,6 +7,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   get: key => ipcRenderer.invoke('get', key),
   install: (type, pkg) => ipcRenderer.invoke('install', type, pkg),
   installDependencies: (filePath, type) => ipcRenderer.invoke('installDependencies', filePath, type),
+  // Returns a function which stops listening.
+  onInstallProgress: callback => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('install-progress', listener);
+    return () => ipcRenderer.removeListener('install-progress', listener);
+  },
   message: val => ipcRenderer.send('message', val),
   openPackage: (type, pkg) => ipcRenderer.invoke('openPackage', type, pkg),
   select: filePath => ipcRenderer.invoke('select', filePath),
