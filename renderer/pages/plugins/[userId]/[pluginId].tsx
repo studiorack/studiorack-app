@@ -1,7 +1,7 @@
 import { Component } from 'react';
 import Layout from '../../../components/layout';
-import Head from 'next/head.js';
-import { withRouter, Router } from 'next/router.js';
+import Head from 'next/head';
+import { withRouter, Router } from 'next/router';
 import { pageTitle } from '../../../lib/utils';
 import Details from '../../../components/details';
 import {
