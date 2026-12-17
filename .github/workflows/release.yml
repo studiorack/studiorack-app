@@ -1,45 +1,45 @@
 name: Release
 
+# Pushing a tag builds the app and publishes a release. Pull requests which could break that only
+# build it, so problems show up before a tag is pushed.
 on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'package.json'
+      - 'package-lock.json'
 
 jobs:
-  create_release:
-    name: Create release
-    runs-on: ubuntu-latest
-    outputs:
-      upload_id: ${{ steps.draft_release.outputs.id }}
-      upload_url: ${{ steps.draft_release.outputs.upload_url }}
-    steps:
-      - name: Draft release
-        id: draft_release
-        uses: actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e  # v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
-          draft: true
-
   build_release:
     name: Build release
-    needs: create_release
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-13, windows-latest]
         include:
           - os: ubuntu-latest
             file_name: studiorack-linux.AppImage
-          - os: macos-13
+            asset_name: studiorack-linux.AppImage
+          - os: macos-15-intel
             file_name: studiorack-mac.dmg
+            asset_name: studiorack-mac.dmg
+          - os: macos-latest
+            file_name: studiorack-mac.dmg
+            asset_name: studiorack-mac-arm64.dmg
           - os: windows-latest
             file_name: studiorack-win.exe
+            asset_name: studiorack-win.exe
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 'lts/*'
 
       - name: Setup
         shell: bash
@@ -50,24 +50,32 @@ jobs:
         shell: bash
         run: |
           npm run dist
+          mkdir release
+          cp "dist/${{ matrix.file_name }}" "release/${{ matrix.asset_name }}"
 
-      - name: Upload
-        uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5  # v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          upload_url: ${{ needs.create_release.outputs.upload_url }}
-          asset_path: ./dist/${{ matrix.file_name }}
-          asset_name: ${{ matrix.file_name }}
-          asset_content_type: application/octet-stream
+          name: ${{ matrix.asset_name }}
+          path: release/${{ matrix.asset_name }}
+          if-no-files-found: error
 
   publish_release:
     name: Publish release
-    needs: [create_release, build_release]
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build_release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: eregon/publish-release@01df127f5e9a3c26935118e22e738d95b59d10ce  # v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with:
-          release_id: ${{ needs.create_release.outputs.upload_id }}
+          path: release
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "Release $GITHUB_REF_NAME" --generate-notes
