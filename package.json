@@ -1,16 +1,16 @@
 {
   "name": "studiorack-app",
-  "version": "3.0.3",
+  "version": "3.1.0",
   "productName": "StudioRack",
   "description": "Audio plugin app, searchable list of plugins to install and share",
   "type": "module",
-  "main": "build/electron-src/index.js",
+  "main": "build/index.js",
   "scripts": {
     "dev": "npm run build && electron .",
     "dev:next": "next dev ./renderer",
     "dev:static": "serve ./build",
     "start": "electron .",
-    "build-renderer": "next build ./renderer",
+    "build-renderer": "next build ./renderer --webpack",
     "build-electron": "tsc -p tsconfig.json",
     "build": "npm run build-renderer && npm run build-electron && npm run copy",
     "check": "npm run format && npm run lint && npm run build",
@@ -20,7 +20,7 @@
     "pack-app": "npm run build && electron-builder --dir",
     "pack": "electron-builder --help",
     "test": "vitest run ./tests",
-    "dist": "npm run build && DEBUG=electron-builder electron-builder --publish never",
+    "dist": "npm run build && electron-builder --publish never",
     "dist-debug": "'./dist/mac/StudioRack.app/Contents/MacOS/StudioRack' --remote-debugging-port=8315",
     "type-check": "tsc"
   },
@@ -64,7 +64,7 @@
       "target": "nsis"
     },
     "extraMetadata": {
-      "main": "build/electron-src/index.js"
+      "main": "build/index.js"
     }
   },
   "author": "kmturley",
