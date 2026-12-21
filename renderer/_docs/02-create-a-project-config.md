@@ -1,49 +1,32 @@
 ---
-title: 'Create a project config'
+title: 'Install packages'
 ---
 
-It is possible to install plugins by running `studiorack plugin install` commands directly. These will be shared system-wide.
+StudioRack manages four types of package: `apps`, `plugins`, `presets` and `projects`. Every command starts with the type, followed by the action:
 
-However to fully benefit from plugin management and versioning, it is recommended to use a `project.json` file, which tracks the plugin versions for each specific project.
+    studiorack <type> <action>
 
-Create a new studiorack `project.json` file using:
+Install the latest version of a plugin using its id (shown on each plugin page):
 
-    studiorack project create <project-id>
+    studiorack plugins install surge-synthesizer/surge
 
-This will create a studiorack .json file with your configuration:
+Install a specific version by adding `@<version>`:
 
-    {
-      "id": "example",
-      "author": "studiorack-user",
-      "homepage": "https://studiorack.github.io/studiorack-site/",
-      "name": "StudioRack Project",
-      "description": "Created using StudioRack",
-      "tags": [
-        "StudioRack"
-      ],
-      "version": "1.0.0",
-      "date": "2021-05-30T21:58:39.138Z",
-      "type": {
-        "name": "Ableton",
-        "ext": "als"
-      },
-      "files": {
-        "audio": {
-          "name": "example.wav",
-          "size": 1902788
-        },
-        "image": {
-          "name": "example.png",
-          "size": 16360
-        },
-        "project": {
-          "name": "example.als",
-          "size": 253018
-        }
-      },
-      "plugins": {},
-      "path": "songs/april",
-      "status": "installed"
-    }
+    studiorack plugins install surge-synthesizer/surge@1.3.4
 
-[Add &amp; remove plugins &gt;](/docs/03-add-remove-plugins)
+Apps, presets and projects are installed the same way:
+
+    studiorack apps install free-audio/clapinfo
+    studiorack presets install jh/floating-rhodes
+    studiorack projects install kmt/banwer
+
+StudioRack only installs files which are compatible with your operating system and CPU architecture. If a package has no compatible files you will see `No compatible files found`. To list packages which are not compatible with your machine, use `--incompatible`:
+
+    studiorack plugins list --incompatible
+
+Packages install into folders which can be viewed, or changed, using the config command:
+
+    studiorack config get pluginsDir
+    studiorack config set pluginsDir /path/to/plugins
+
+[Search &amp; remove packages &gt;](/docs/03-add-remove-plugins)

@@ -55,7 +55,7 @@ class DocList extends Component<
             <p>Easy plugin installation &amp; management:</p>
             <p>
               <a href={`${this.state.router.basePath}/docs/02-create-a-project-config`} className={styles.markdownA}>
-                Create a project config &gt;
+                Install plugins &amp; projects &gt;
               </a>
             </p>
             <h2 className={styles.markdownH2}>Plugin developers</h2>

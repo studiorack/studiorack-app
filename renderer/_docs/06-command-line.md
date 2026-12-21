@@ -2,230 +2,162 @@
 title: 'Command line'
 ---
 
-The StudioRack CLI allows you to create, install, and publish plugins.
+The StudioRack CLI allows you to search, install, and manage apps, plugins, presets and projects.
+
+Commands are grouped by registry type, so every command below can be used with `apps`, `plugins`, `presets` or `projects`:
+
+    studiorack <type> <command>
+
+Every command accepts `-l, --log` to enable logging, and most accept `-j, --json` to output results as json.
 
 Configuration commands:
 
 - [Config get](#config-get)
 - [Config set](#config-set)
 
-Plugin commands:
+Package commands:
 
-- [Plugin create](#plugin-create)
-- [Plugin get](#plugin-get)
-- [Plugin getLocal](#plugin-getlocal)
-- [Plugin install](#plugin-install)
-- [Plugin list](#plugin-list)
-- [Plugin listLocal](#plugin-listlocal)
-- [Plugin search](#plugin-search)
-- [Plugin uninstall](#plugin-uninstall)
-
-Project commands:
-
-- [Project create](#project-create)
-- [Project getLocal](#project-getlocal)
-- [Project install](#project-install)
-- [Project listLocal](#project-listlocal)
-- [Project open](#project-open)
-- [Project uninstall](#project-uninstall)
+- [Create](#create)
+- [Filter](#filter)
+- [Get](#get)
+- [Install](#install)
+- [List](#list)
+- [Open](#open)
+- [Reset](#reset)
+- [Scan](#scan)
+- [Search](#search)
+- [Sync](#sync)
+- [Uninstall](#uninstall)
 
 Other commands:
 
-- [Validate](#validate)
 - [Help](#help)
 
 ## Config get
 
 `studiorack config get <key>` Get a config setting by key. List of keys available:
 
-    extAudio: string;
-    extFile: string;
-    extImage: string;
-    extZip: string;
-    ignoredFolders: string[];
-    pluginFile: string;
-    pluginFolder: string;
-    pluginRegistry: string;
-    pluginRelease: string;
-    pluginTemplate: string;
-    pluginTypes: PluginTypes;
-    projectFile: string;
-    projectFolder: string;
-    projectRegistry: string;
-    projectTypes: ProjectTypes;
-    validatorUrl: string;
+    appDir: string;
+    appsDir: string;
+    architecture: Architecture;
+    system: SystemType;
+    pluginsDir: string;
+    presetsDir: string;
+    projectsDir: string;
+    templatesDir: string;
+    registries: ConfigRegistry[];
+    version: string;
+
+For example:
+
+    studiorack config get pluginsDir
 
 ## Config set
 
-`studiorack config set set <key> <val>` Get a config setting by key. List of keys and values available:
+`studiorack config set <key> <val>` Set a config setting by key and value. Uses the same keys as above:
 
-    extAudio: string;
-    extFile: string;
-    extImage: string;
-    extZip: string;
-    ignoredFolders: string[];
-    pluginFile: string;
-    pluginFolder: string;
-    pluginRegistry: string;
-    pluginRelease: string;
-    pluginTemplate: string;
-    pluginTypes: PluginTypes;
-    projectFile: string;
-    projectFolder: string;
-    projectRegistry: string;
-    projectTypes: ProjectTypes;
-    validatorUrl: string;
+    studiorack config set pluginsDir /path/to/plugins
 
-## Plugin create
+`architecture` and `system` override the values detected for your machine, which is useful if your music software runs under emulation.
 
-`studiorack plugin create <path> --type <type>` creates a new plugin using the starter template with one of the types:
+## Create
 
-    clap
-    dpf
-    dplug
-    iplug
-    juce
-    sf2
-    sfz
-    steinberg
+`studiorack <type> create` creates a new package locally by asking a series of questions:
 
-Follow the instructions in generated README.md to install and build your plugin.
+    studiorack plugins create
 
-## Plugin get
+## Filter
 
-`studiorack plugin get <input>` Get registry plugin metadata by id:
+`studiorack <type> filter <field> <value>` lists packages where a field matches a value:
 
-    $ studiorack plugin get studiorack/studiorack-template-steinberg/adelay
-    ┌────────────────────────────────────┬────────────────────┬─────────────┬────────────┬─────────┬───────────┐
-    │ Id                                 │ Name               │ Description │ Date       │ Version │ Tags      │
-    ├────────────────────────────────────┼────────────────────┼─────────────┼────────────┼─────────┼───────────┤
-    │ studiorack/template-steinberg/adelay │ ADelayTest Factory │ Test Class  │ 2020-12-25 │ 1.1.0   │ Fx, Delay │
-    └────────────────────────────────────┴────────────────────┴─────────────┴────────────┴─────────┴───────────┘
+    studiorack plugins filter tags Reverb
+    studiorack plugins filter license gpl-3.0
 
-## Plugin getLocal
+## Get
 
-`studiorack plugin getLocal <input>` Get local plugin details by id:
+`studiorack <type> get <input>` gets package metadata from the registry by id, or by `id@version`:
 
-    $ studiorack plugin getLocal studiorack/studiorack-template-steinberg/adelay
-    ┌────────────────────────────────────┬────────────────────┬─────────────┬────────────┬─────────┬───────────┐
-    │ Id                                 │ Name               │ Description │ Date       │ Version │ Tags      │
-    ├────────────────────────────────────┼────────────────────┼─────────────┼────────────┼─────────┼───────────┤
-    │ studiorack/template-steinberg/adelay │ ADelayTest Factory │ Test Class  │ 2020-12-25 │ 1.1.0   │ Fx, Delay │
-    └────────────────────────────────────┴────────────────────┴─────────────┴────────────┴─────────┴───────────┘
+    $ studiorack plugins get zl-audio/zlcompressor
+    ┌───────────────────────┬───────────────┬─────────┬───────────┬────────────┬──────────┬──────────────────────┐
+    │ Id                    │ Name          │ Version │ Installed │ Date       │ License  │ Tags                 │
+    ├───────────────────────┼───────────────┼─────────┼───────────┼────────────┼──────────┼──────────────────────┤
+    │ zl-audio/zlcompressor │ ZL Compressor │ 0.6.1   │ -         │ 2026-09-28 │ agpl-3.0 │ Compressor, Expander │
+    └───────────────────────┴───────────────┴─────────┴───────────┴────────────┴──────────┴──────────────────────┘
 
-## Plugin install
+## Install
 
-`studiorack plugin install <input>` Install a plugin manually by id:
+`studiorack <type> install <input>` installs a package by id, or by `id@version`:
 
-    studiorack plugin install studiorack/mda
+    studiorack plugins install surge-synthesizer/surge
+    studiorack plugins install surge-synthesizer/surge@1.3.4
+    studiorack apps install free-audio/clapinfo
+    studiorack presets install jh/floating-rhodes
+    studiorack projects install kmt/banwer
 
-## Plugin list
+## List
 
-`studiorack plugin list` List registry plugins:
+`studiorack <type> list` lists registry packages which are compatible with your machine:
 
-    $ studiorack plugin list
-    ┌────────────────────────────────┬────────────────────┬────────────────┬────────────┬─────────┬───────────┐
-    │ Id                             │ Name               │ Description    │ Date       │ Version │ Tags      │
-    ├────────────────────────────────┼────────────────────┼────────────────┼────────────┼─────────┼───────────┤
-    │ ryukau/vstplugins/seven-delay  │ SevenDelay         │ A stereo delay │ 2020-12-11 │ 0.1.14  │ Fx, Delay │
-    ├────────────────────────────────┼────────────────────┼────────────────┼────────────┼─────────┼───────────┤
-    │ steinberg/adelay               │ ADelayTest Factory │ Test Class     │ 2020-12-25 │ 1.1.0   │ Fx, Delay │
-    ├────────────────────────────────┼────────────────────┼────────────────┼────────────┼─────────┼───────────┤
-    │ steinberg/channelcontext       │ ContextController  │ Component      │ 2020-12-25 │ 1.0.0   │ Spatial,  │
-    └────────────────────────────────┴────────────────────┴────────────────┴────────────┴─────────┴───────────┘
+    studiorack plugins list
 
-## Plugin listLocal
+Options:
 
-`studiorack plugin listLocal` Get local plugin details by id:
+    -i, --installed      Only list installed packages
+    -c, --incompatible   List incompatible packages
 
-    $ studiorack plugin listLocal
-    ┌────────────────────────────────────┬────────────────────┬─────────────┬────────────┬─────────┬───────────┐
-    │ Id                                 │ Name               │ Description │ Date       │ Version │ Tags      │
-    ├────────────────────────────────────┼────────────────────┼─────────────┼────────────┼─────────┼───────────┤
-    │ studiorack/plugin-steinberg/adelay │ ADelayTest Factory │ Test Class  │ 2020-12-25 │ 1.1.0   │ Fx, Delay │
-    └────────────────────────────────────┴────────────────────┴─────────────┴────────────┴─────────┴───────────┘
+## Open
 
-## Plugin search
+`studiorack <type> open <input> [options...]` opens a package. Extra options are passed to the package. For example:
 
-`studiorack search <query>` Search plugin registry by query. For example:
+    studiorack projects open kmt/banwer
+    studiorack apps open steinberg/validator -- --help
 
-    studiorack plugin search "delay"
+## Reset
 
-## Plugin uninstall
+`studiorack <type> reset` resets the synced package cache:
 
-`studiorack plugin <input>` Uninstall a plugin manually by id:
+    studiorack plugins reset
 
-    studiorack plugin uninstall studiorack/studiorack-template-steinberg/adelay
+## Scan
 
-## Project create
+`studiorack <type> scan` scans the packages installed on your machine into the cache:
 
-`studiorack project create <path>` creates a new project using the starter template.
+    studiorack plugins scan
 
-## Project getLocal
+## Search
 
-`studiorack project getLocal <input>` Get local project details by id:
+`studiorack <type> search <query>` searches the registry by query. For example:
 
-    $ studiorack project getLocal demos/94th-project/94th
-    ┌─────────────────────────┬──────┬──────────────────────────┬────────────┬─────────┬─────────┐
-    │ Id                      │ Name │ Description              │ Date       │ Version │ Tags    │
-    ├─────────────────────────┼──────┼──────────────────────────┼────────────┼─────────┼─────────┤
-    │ demos/94th-project/94th │ 94th │ Created using StudioRack │ 2021-01-29 │ 1.0.0   │ Ableton │
-    └─────────────────────────┴──────┴──────────────────────────┴────────────┴─────────┴─────────┘
+    studiorack plugins search delay
 
-## Project install
+## Sync
 
-`studiorack project install <id> [input]` Install a project by id:
+`studiorack <type> sync` syncs the latest registry packages into the cache:
 
-    studiorack project install demos/94th-project/94th
+    studiorack plugins sync
 
-## Project listLocal
+## Uninstall
 
-`studiorack project listLocal` Get local plugin details by id:
+`studiorack <type> uninstall <input>` uninstalls a package by id, or by `id@version`:
 
-    $ studiorack project listLocal
-    ┌─────────────────────────────────┬──────────────────┬──────────────────────────┬────────────┬─────────┬──────────┐
-    │ Id                              │ Name             │ Description              │ Date       │ Version │ Tags     │
-    ├─────────────────────────────────┼──────────────────┼──────────────────────────┼────────────┼─────────┼──────────┤
-    │ /cubase-example                 │ Cubase Example   │ Created using StudioRack │ 2021-01-27 │ 1.0.0   │ Cubase   │
-    ├─────────────────────────────────┼──────────────────┼──────────────────────────┼────────────┼─────────┼──────────┤
-    │ demos/94th-project/94th         │ 94th             │ Created using StudioRack │ 2021-01-29 │ 1.0.0   │ Ableton  │
-    ├─────────────────────────────────┼──────────────────┼──────────────────────────┼────────────┼─────────┼──────────┤
-    │ demos/alfredo-project/alfredo   │ Alfredo          │ Created using StudioRack │ 2020-10-24 │ 1.0.0   │ Ableton  │
-    └─────────────────────────────────┴──────────────────┴──────────────────────────┴────────────┴─────────┴──────────┘
-
-## Project open
-
-`studiorack project open <id>` open the current music project. For example:
-
-    studiorack project open demos/94th-project/94th
-
-## Project uninstall
-
-`studiorack project uninstall <id> [input]` Uninstall a project's plugins by id:
-
-    studiorack plugin uninstall studiorack/studiorack-template-steinberg/adelay
-
-## Validate
-
-`studiorack validate [path]` Validate plugin(s) using the Steinberg VST3 SDK validator. For example:
-
-    studiorack validate "./myplugin/build/VST3/Release/myplugin.vst3"
-    studiorack validate "./myplugin/build/VST3/Release/**/*.{vst,vst3}"
+    studiorack plugins uninstall surge-synthesizer/surge
 
 ## Help
 
 `studiorack --help` lists the available CLI commands:
 
-    Usage:
-      studiorack [options] [command]
+    Usage: studiorack [options] [command]
 
     Options:
-      -V, --version              output the version number
-      -h, --help                 display help for command
+      -V, --version   output the version number
+      -h, --help      display help for command
 
     Commands:
-      config                     View/update configuration
-      plugin                     View/add/remove individual plugins
-      project                    View/update projects
-      validate [options] [path]  Validate a plugin using the Steinberg VST3 SDK validator
-      help [command]             display help for command
+      config          View/update configuration
+      apps
+      plugins
+      presets
+      projects
+      help [command]  display help for command
+
+Use `studiorack <type> --help` to list the commands available for a type, for example `studiorack plugins --help`.
