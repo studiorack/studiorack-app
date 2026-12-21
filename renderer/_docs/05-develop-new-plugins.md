@@ -15,168 +15,74 @@ We have plugin templates which automate plugin builds
 - [studiorack-template-sfz](https://github.com/studiorack/studiorack-template-sfz)
 - [studiorack-template-steinberg](https://github.com/studiorack/studiorack-template-steinberg)
 
-You can fork the repos on GitHub or use our command line tool. Create a new plugin using a starter template (clap, dpf, dplug, iplug, juce, sf2, sfz, steinberg):
+Fork the template repos on GitHub, follow the instructions in the `README.md` to install and build your plugin.
 
-    studiorack plugin create myplugin --type steinberg
+To create the registry metadata for a plugin, run the interactive command and answer the prompts:
 
-This creates a new plugin using the starter template with the following structure:
-
-    /myplugin
-        /index.js
-        /LICENSE
-        /README.md
-        /src
-        /vst3sdk
-
-Follow the instructions at `./myplugin/README.md` to install and build your plugin
+    studiorack plugins create
 
 ## Adding your plugin to StudioRack
 
-The StudioRack Registry accepts multiple sources for plugin data:
+StudioRack installs packages from the [Open Audio Stack registry](https://github.com/open-audio-stack/open-audio-stack-registry). Add your plugin there and it can be installed by StudioRack and any other compatible tool. There are three ways to submit it:
 
-### 1. Yaml files
+1. Fill in the form on the [Open Audio Stack website](https://open-audio-stack.github.io/open-audio-stack-site), which generates the metadata for you.
+2. Point a coding agent at the registry's [AGENTS.md](https://github.com/open-audio-stack/open-audio-stack-registry/blob/main/AGENTS.md).
+3. Add the files by hand, as described below.
 
-Create a fork of the repo [studiorack-registry](https://github.com/studiorack/studiorack-registry). Add new folders for your organization and plugin using [kebab-case](https://developer.mozilla.org/en-US/docs/Glossary/Kebab_case):
+Create a fork of the [open-audio-stack-registry](https://github.com/open-audio-stack/open-audio-stack-registry) repo. Add new folders for your organization and plugin using [kebab-case](https://developer.mozilla.org/en-US/docs/Glossary/Kebab_case):
 
     ./src/plugins/org-name/plugin-name
 
-Add a jpeg screenshot of the plugin, and flac audio file previewing the plugin:
+Add a jpeg screenshot of the plugin, and a flac audio file previewing the plugin:
 
     ./src/plugins/org-name/plugin-name/plugin-name.flac
     ./src/plugins/org-name/plugin-name/plugin-name.jpg
 
-`.jpg` and `.flac` compressed formats were chosen to optimize loading times on the [StudioRack website](https://studiorack.github.io/studiorack-site/).
+Create a folder with an `index.yaml` file for each version of the plugin, using [Semantic Versioning](https://semver.org):
 
-Create yaml files for each version of the plugin using [Semantic Versioning](https://semver.org).
+    ./src/plugins/org-name/plugin-name/1.0.0/index.yaml
+    ./src/plugins/org-name/plugin-name/2.0.0/index.yaml
 
-    ./src/plugins/org-name/plugin-name/1.0.0.yaml
-    ./src/plugins/org-name/plugin-name/2.0.0.yaml
+Use an existing package as a starting point, for example [surge-synthesizer/surge](https://github.com/open-audio-stack/open-audio-stack-registry/blob/main/src/plugins/surge-synthesizer/surge/1.3.4/index.yaml):
 
-Semantic versioning allows the StudioRack installer to install the latest non-breaking version of a plugin.
-
-Use the below template yaml file as a starting point. StudioRack Registry validates each plugin's metadata,
-if you miss or enter incorrect information, your plugin will not be included in the registry.
-
-    ---
-    name: Sfizz
-    author: SFZTools
-    homepage: https://github.com/sfztools/sfizz
-    description: SFZ parser and synth c++ library, providing AU / LV2 / VST3 plugins and JACK standalone client.
-    date: 2024-01-14T00:00:00.000Z
-    license: bsd-2-clause
+    name: Surge XT
+    author: Surge Synth Team
+    description: Hybrid synthesizer featuring many synthesis techniques, a great selection of filters, a flexible modulation engine, a smorgasbord of effects, and modern features like MPE and microtuning.
+    license: gpl-3.0
+    type: instrument
     tags:
       - Instrument
-      - Sampler
       - Synth
+      - Modulation
+    url: https://github.com/surge-synthesizer/surge
+    audio: https://open-audio-stack.github.io/open-audio-stack-registry/plugins/surge-synthesizer/surge/surge.flac
+    image: https://open-audio-stack.github.io/open-audio-stack-registry/plugins/surge-synthesizer/surge/surge.jpg
+    date: '2024-08-11T00:00:00.000Z'
+    changes: |
+      - Fix a logic error in creating Surge XT folder in new session
     files:
-      audio:
-        url: https://studiorack.github.io/studiorack-registry/plugins/sfztools/sfizz/sfizz.flac
-        size: 47910
-      image:
-        url: https://studiorack.github.io/studiorack-registry/plugins/sfztools/sfizz/sfizz.jpg
-        size: 33976
-      linux:
-        url: https://github.com/sfztools/sfizz/releases/download/1.2.3/sfizz-1.2.3.tar.gz
-        size: 19102967
-      mac:
-        url: https://github.com/sfztools/sfizz/releases/download/1.2.3/sfizz-1.2.3-macos.tar.gz
-        size: 1748833
-      win:
-        url: https://github.com/sfztools/sfizz/releases/download/1.2.3/sfizz-1.2.3-win64.zip
-        size: 8286178
+      - systems:
+          - type: linux
+        architectures:
+          - x64
+        contains:
+          - clap
+          - lv2
+          - vst3
+        type: archive
+        size: 97294804
+        sha256: dd431b75f5fa197c4bffa6ca27ca46970f0a94c834119bb1db7decdeec4c28db
+        url: https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-linux-1.3.4-pluginsonly.tar.gz
 
-For effects, tag your plugin with `Effect` and then any of the following:
+List every release file in `files`, one entry per file. Write tags in Title Case. The [Registry Specification](https://github.com/open-audio-stack/open-audio-stack-registry/blob/main/specification.md) lists every field and allowed value, and which fields are required.
 
-- Chorus
-- Phaser
-- Compression
-- Distortion
-- Amplifier
-- Equalizer
-- Pan
-- Filter
-- Reverb
-- Delay
+Validate your package before opening a pull request. The validator downloads each file and checks its `sha256` and `size`:
 
-For instruments, tag your plugin with `Instrument` and then any of the following:
+    npm install
+    npm run dev:validate -- src/plugins/org-name/plugin-name/1.0.0/index.yaml
 
-- Drums
-- Percussion
-- Guitar
-- String
-- Keys
-- Piano
-- Orchestra
-- Sampler
-- Synth
-- Vocals
+For file downloads, StudioRack prefers `.zip` archives, because they can be extracted automatically and placed into the correct plugin folders without user interaction. Installers (`.pkg`, `.msi`, `.exe`, `.deb`, `.rpm`) are run by StudioRack, which decides less of where files go and may ask for admin permission.
 
-For file downloads, StudioRack prefers `.zip` files as these can be extracted automatically and placed into the correct locations without user interaction.
-If you use other formats such as `deb, dmg, exe, msi` StudioRack will download and copy the file to the users directory, but not install.
-
-### 2. GitHub repo
-
-StudioRack supports scanning GitHub for compatible plugins. NOTE: to implement GitHub compatibility requires more effort than the yaml approach above.
-
-StudioRack registry searches the GitHub API for topic `studiorack-plugin`:
-
-    https://github.com/topics/studiorack-plugin
-    https://api.github.com/search/repositories?q=topic:studiorack-plugin+fork:true
-
-Add the `studiorack-plugin` topic to your GitHub repository, so it can be discovered.
-
-For each GitHub repository, the Registry loops through each release/version and expects to find a file called `plugins.json`:
-
-    https://github.com/REPOSITORY_NAME/releases/download/RELEASE_NAME/plugins.json
-
-This should be in the format:
-
-    {
-      "plugins": [
-        {
-          "author": "Rytmenpinne",
-          "homepage": "https://rytmenpinne.wordpress.com/sounds-and-such/salamander-drumkit/",
-          "name": "Salamander Drumkit",
-          "description": "Drumkit recorded in the garage with an acoustic sound/feel.",
-          "tags": [
-            "Instrument",
-            "Drums",
-            "sfz"
-          ],
-          "version": "1.0.0",
-          "id": "salamander-drumkit",
-          "date": "2012-02-25T07:00:00.000Z",
-          "files": {
-            "audio": {
-              "name": "salamander-drumkit.flac",
-              "size": 162704
-            },
-            "image": {
-              "name": "salamander-drumkit.jpg",
-              "size": 94023
-            },
-            "linux": {
-              "name": "salamander-drumkit.zip",
-              "size": 269599176
-            },
-            "mac": {
-              "name": "salamander-drumkit.zip",
-              "size": 269599176
-            },
-            "win": {
-              "name": "salamander-drumkit.zip",
-              "size": 269599176
-            }
-          }
-        }
-      ]
-    }
-
-StudioRack Registry then performs validation and mapping on the plugins.json before compiling into the json feeds:
-
-    https://studiorack.github.io/studiorack-registry/v2/
-    https://studiorack.github.io/studiorack-registry/v2/instruments.json
-    https://studiorack.github.io/studiorack-registry/v2/effects.json
-    https://studiorack.github.io/studiorack-registry/v2/sfz.json
+The registry's [README](https://github.com/open-audio-stack/open-audio-stack-registry#contributing-a-package) has the full contribution steps.
 
 [Read the API Reference &gt;](/docs/06-command-line)

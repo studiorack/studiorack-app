@@ -1,17 +1,21 @@
 ---
-title: 'Launch project config'
+title: 'Open projects'
 ---
 
-List the projects found in projectFolder using:
+Install a project from the registry using:
 
-    studiorack project listLocal
+    studiorack projects install kmt/banwer
 
-Install a project's plugins using:
+List the projects you have installed using:
 
-    studiorack project install <project-id>
+    studiorack projects list --installed
 
-Then open the project using:
+Then open the project in your music software using:
 
-    studiorack project open <project-id>
+    studiorack projects open kmt/banwer
+
+Presets used by a project can be installed in the same way:
+
+    studiorack presets install jh/floating-rhodes
 
 [Read the API Reference &gt;](/docs/06-command-line)

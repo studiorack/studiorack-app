@@ -1,17 +1,27 @@
 ---
-title: 'Add & remove plugins'
+title: 'Search & remove packages'
 ---
 
-Search the plugin registry using:
+Search the registry using:
 
-    studiorack plugin search delay
+    studiorack plugins search delay
 
-Add a plugin and update project.json config using:
+Get the details and versions of a package using:
 
-    studiorack project install <project-id> <plugin-id>
+    studiorack plugins get zl-audio/zlcompressor
 
-Remove a plugin and update project.json config using:
+Filter by a field, for example all plugins with the `Reverb` tag:
 
-    studiorack plugin uninstall <project-id> <plugin-id>
+    studiorack plugins filter tags Reverb
 
-[Launch project config &gt;](/docs/04-launch-project-config)
+List the packages you have installed using:
+
+    studiorack plugins list --installed
+
+Remove a package using:
+
+    studiorack plugins uninstall zl-audio/zlcompressor
+
+Add `--json` to any command to get machine readable output.
+
+[Open projects &gt;](/docs/04-launch-project-config)
